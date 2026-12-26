@@ -5,6 +5,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
@@ -27,6 +28,13 @@ public class GlobalExceptionHandler {
     }
     return ResponseEntity.badRequest()
         .body(new ErrorResponse(new ApiError("VALIDATION_ERROR", "Invalid request payload", fields)));
+  }
+
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  public ResponseEntity<ErrorResponse> handleUnreadable(HttpMessageNotReadableException ex) {
+    log.warn("Malformed JSON request body", ex);
+    return ResponseEntity.badRequest()
+        .body(new ErrorResponse(new ApiError("BAD_REQUEST", "Malformed JSON request body", Map.of())));
   }
 
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
