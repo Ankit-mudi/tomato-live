@@ -1,0 +1,71 @@
+CREATE TABLE IF NOT EXISTS users (
+  id UUID PRIMARY KEY,
+  role VARCHAR(20) NOT NULL, -- CUSTOMER, RESTAURANT, RIDER, ADMIN
+  capacity INT NOT NULL DEFAULT 1,
+  lat DOUBLE PRECISION,
+  lng DOUBLE PRECISION,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id UUID PRIMARY KEY,
+  customer_id UUID NOT NULL REFERENCES users(id),
+  restaurant_id UUID NOT NULL REFERENCES users(id),
+  status VARCHAR(20) NOT NULL, -- PLACED, ACCEPTED, READY, PICKED_UP, DELIVERED, CANCELLED
+  total NUMERIC(12,2) NOT NULL,
+  payment_status VARCHAR(20) NOT NULL DEFAULT 'PENDING', -- PENDING, SUCCEEDED
+  pickup_lat DOUBLE PRECISION NOT NULL,
+  pickup_lng DOUBLE PRECISION NOT NULL,
+  dropoff_lat DOUBLE PRECISION NOT NULL,
+  dropoff_lng DOUBLE PRECISION NOT NULL,
+  assigned_rider_id UUID REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS order_events (
+  id BIGSERIAL PRIMARY KEY,
+  order_id UUID NOT NULL REFERENCES orders(id),
+  from_status VARCHAR(20),
+  to_status VARCHAR(20) NOT NULL,
+  actor_role VARCHAR(20),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS dispatch_offers (
+  id UUID PRIMARY KEY,
+  order_id UUID NOT NULL REFERENCES orders(id),
+  rider_id UUID NOT NULL REFERENCES users(id),
+  status VARCHAR(20) NOT NULL, -- PENDING, ACCEPTED, EXPIRED, REJECTED, SUPERSEDED
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_one_pending_offer
+  ON dispatch_offers (order_id)
+  WHERE status = 'PENDING';
+
+CREATE TABLE IF NOT EXISTS rider_assignments (
+  order_id UUID PRIMARY KEY REFERENCES orders(id),
+  rider_id UUID NOT NULL REFERENCES users(id),
+  state VARCHAR(20) NOT NULL, -- ASSIGNED, PICKED_UP
+  route_seq INT NOT NULL DEFAULT 1,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS payment_events (
+  event_id VARCHAR(128) PRIMARY KEY,
+  order_id UUID NOT NULL REFERENCES orders(id),
+  amount NUMERIC(12,2) NOT NULL,
+  processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS idempotency_keys (
+  idem_key VARCHAR(128) NOT NULL,
+  user_id UUID NOT NULL,
+  request_hash VARCHAR(64) NOT NULL,
+  status_code INT NOT NULL,
+  response_body TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (idem_key, user_id)
+);
