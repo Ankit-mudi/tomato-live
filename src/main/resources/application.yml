@@ -17,6 +17,8 @@ spring:
       mode: ${SPRING_SQL_INIT_MODE:never}
   data:
     redis:
+      repositories:
+        enabled: false
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       username: ${REDIS_USERNAME:default}
